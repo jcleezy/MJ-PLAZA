@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MJ PLAZA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#f5f7ff;--mut:#b8c2e0;--acc:#ffb347;--ok:#5ee6a8;--bad:#ff8a8a;--glass:rgba(255,255,255,.13);--edge:rgba(255,255,255,.3)}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;color:var(--ink);font:400 15px/1.45 Figtree,system-ui,sans-serif;background:#10123a;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(40vmax 40vmax at 10% 8%,#ff7a59cc,transparent 60%),radial-gradient(45vmax 45vmax at 95% 20%,#27d3c3b0,transparent 60%),radial-gradient(50vmax 50vmax at 40% 105%,#7b5cffc0,transparent 60%),#10123a}
+h1,h2,h3{font-family:Sora,system-ui,sans-serif;margin:0;line-height:1.15}
+.wrap{max-width:780px;margin:0 auto;padding:16px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border:1px solid var(--edge);border-radius:22px;box-shadow:0 10px 36px rgba(5,6,30,.35),inset 0 1px 0 rgba(255,255,255,.25);padding:16px;margin-bottom:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.logo{font:800 26px Sora,sans-serif;letter-spacing:-.5px}.logo b{color:var(--acc)}
+.tabs{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px}
+.tab{border:1px solid var(--edge);background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);padding:9px 16px;border-radius:99px;font:600 14px Figtree,sans-serif;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--acc);color:#2a1700;border-color:var(--acc)}
+input,select{width:100%;padding:11px 12px;margin:4px 0 10px;border:1px solid var(--edge);border-radius:12px;background:rgba(255,255,255,.1);color:var(--ink);font:inherit}
+input::placeholder{color:var(--mut)}select option{color:#111}
+label{font-size:13px;color:var(--mut)}
+button.b{background:linear-gradient(135deg,#ffb347,#ff7a59);color:#2a1700;border:0;border-radius:12px;padding:11px 18px;font:700 14px Figtree,sans-serif;cursor:pointer}
+button.g{background:rgba(255,255,255,.1);border:1px solid var(--edge);color:var(--ink);border-radius:10px;padding:8px 12px;font:500 13px Figtree,sans-serif;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.grid .glass{margin:0}
+.mut{color:var(--mut);font-size:13px}.price{font:700 17px Sora,sans-serif;color:var(--acc)}
+.steps{display:flex;gap:4px;margin:10px 0}.steps i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2)}.steps i.on{background:var(--ok)}
+.err{color:var(--bad);min-height:20px;font-size:13px}
+.pill{font-size:12px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid var(--edge)}.pill.ok{color:var(--ok)}
+.q{display:flex;align-items:center;gap:10px;margin-top:10px}
+.note{background:rgba(255,179,71,.15);border:1px solid rgba(255,179,71,.5);border-radius:12px;padding:10px;margin:6px 0 10px;font-size:14px}
+</style></head><body><div class="wrap" id="app"><div class="glass">Loading…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ===== EDIT THESE ===== */
+const SB_URL='PASTE_SUPABASE_PROJECT_URL',SB_KEY='PASTE_SUPABASE_ANON_KEY';
+const PAY={'Mixx by Yas':'Lipa number: 000000','M-Pesa':'Lipa number: 000000','HaloPesa':'Lipa number: 000000','Airtel Money':'Lipa number: 000000','T-Pesa (TTCL)':'Lipa number: 000000','Bank transfer':'Bank: CRDB · Account 0150000000000 · MJ PLAZA','Cash on delivery':''};
+/* ====================== */
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const STEPS=['Placed','Assigned','Picked up','Delivered'];
+let P=null,lr='client',reg=false,tab='',cart={},D={p:[],o:[],st:[],inv:[]};
+const $=id=>document.getElementById(id),v=id=>($(id)?.value||'').trim();
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'TSh '+Math.round(Number(n)).toLocaleString('en-US');
+const err=m=>{const e=$('err');if(e)e.textContent=m};
+const fld=(id,l,t='text',val='')=>`<label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(val)}" autocomplete="${t==='password'?(reg?'new-password':'current-password'):'off'}">`;
+const its=o=>(o.items||[]).map(i=>`${i.qty}× ${esc(i.name)}`).join(', ');
+const steps=s=>`<div class="steps">${STEPS.map((_,j)=>`<i class="${j<=STEPS.indexOf(s)?'on':''}"></i>`).join('')}</div>`;
+const run=async(q,msg)=>{const {error}=await q;if(error){err(error.message);return false}await load();r();return true};
+
+async function load(){
+ if(!P)return;
+ const [p,o]=await Promise.all([sb.from('products').select('*').order('name'),sb.from('orders').select('*').order('created_at',{ascending:false})]);
+ D.p=p.data||[];D.o=o.data||[];
+ if(P.role==='admin'){const [s,i]=await Promise.all([sb.from('profiles').select('*').eq('role','delivery'),sb.from('invites').select('*')]);D.st=s.data||[];D.inv=i.data||[]}
+}
+async function boot(check){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){P=null;return r()}
+ const {data}=await sb.from('profiles').select('*').eq('id',session.user.id).single();
+ if(check&&data&&data.role!==lr){const real=data.role;await sb.auth.signOut();P=null;r();return err('This account is a '+real+' account. Choose the '+real+' tab.')}
+ P=data;if(P)lr=P.role;tab='';await load();r();
+}
+async function auth(){
+ const e=v('em').toLowerCase(),p=$('pw')?.value||'';
+ if(!e||!p)return err('Enter your email and password.');
+ let res;
+ if(reg){const nm=v('nm');if(!nm||p.length<8)return err('Enter your name and a password of 8+ characters.');
+  if(lr==='client'&&(!v('ph')||!v('ad')))return err('Phone and delivery address are required.');
+  res=await sb.auth.signUp({email:e,password:p,options:{data:{name:nm,phone:v('ph'),address:v('ad')}}});
+  if(!res.error&&!res.data.session)return err('Account created. Confirm your email, then sign in.');
+ }else res=await sb.auth.signInWithPassword({email:e,password:p});
+ if(res.error)return err(res.error.message);
+ reg=false;await boot(true);
+}
+async function out(){await sb.auth.signOut();P=null;cart={};r()}
+
+function authView(){
+ return `<div class="top"><div class="logo">MJ<b>PLAZA</b></div></div>
+ <div class="tabs">${[['client','Shop'],['delivery','Delivery'],['admin','Admin']].map(([k,l])=>`<button class="tab ${lr===k?'on':''}" onclick="lr='${k}';reg=false;r()">${l}</button>`).join('')}</div>
+ <div class="glass"><h2>${reg?'Create account':'Sign in'}</h2>
+ <p class="mut">${lr==='client'?'Order groceries and track your delivery.':lr==='delivery'?'Drivers: sign up with the email your admin invited.':'Admin: sign up once with the owner email, then sign in.'}</p>
+ ${reg?fld('nm','Full name')+fld('ph','Phone','tel')+(lr==='client'?fld('ad','Delivery address'):''):''}${fld('em','Email','email')}${fld('pw','Password','password')}
+ <div class="err" id="err"></div>
+ <div class="row"><button class="b" onclick="auth()">${reg?'Create account':'Sign in'}</button><button class="g" onclick="reg=!reg;r()">${reg?'I have an account':'Create account'}</button></div></div>`}
+
+function head(tabs){return `<div class="top"><div class="logo">MJ<b>PLAZA</b></div><div class="row"><span class="mut">${esc(P.name)}</span><button class="g" onclick="out()">Sign out</button></div></div>
+ <div class="tabs">${tabs.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" onclick="tab='${k}';r()">${l}</button>`).join('')}</div>`}
+const payPill=o=>o.paid?'<span class="pill ok">Paid</span>':o.method==='Cash on delivery'?'<span class="pill">Pay on delivery</span>':'<span class="pill">Awaiting payment check</span>';
+
+function clientView(){tab=tab||'shop';const n=Object.values(cart).reduce((a,b)=>a+b,0);
+ let h=head([['shop','Shop'],['cart','Cart ('+n+')'],['orders','My orders']]);
+ if(tab==='shop')h+=`<div class="grid">${D.p.map(p=>`<div class="glass"><h3>${esc(p.name)}</h3><div class="price">${money(p.price)}</div><div class="mut">${p.stock>0?p.stock+' in stock':'Sold out'}</div>${p.stock>0?`<div class="q"><button class="g" onclick="qty('${p.id}',-1)">−</button><b>${cart[p.id]||0}</b><button class="g" onclick="qty('${p.id}',1)">+</button></div>`:''}</div>`).join('')||'<div class="glass mut">No products yet.</div>'}</div>`;
+ if(tab==='cart'){const l=D.p.filter(p=>cart[p.id]),t=l.reduce((a,p)=>a+p.price*cart[p.id],0);
+  h+=l.length?`<div class="glass">${l.map(p=>`<div class="row"><span>${cart[p.id]}× ${esc(p.name)}</span><span>${money(p.price*cart[p.id])}</span></div>`).join('')}<div class="row" style="margin-top:10px"><b>Total</b><b class="price">${money(t)}</b></div></div>
+  <div class="glass">${fld('ad','Delivery address','text',P.address)}${fld('ph','Phone','tel',P.phone)}
+  <label for="pm">Payment method</label><select id="pm" onchange="payInfo()">${Object.keys(PAY).map(k=>`<option>${esc(k)}</option>`).join('')}</select>
+  <div id="pi"></div><div class="err" id="err"></div><button class="b" onclick="place()">Place order · ${money(t)}</button></div>`:'<div class="glass mut">Your cart is empty. Add items from the shop.</div>';
+  setTimeout(payInfo,0)}
+ if(tab==='orders')h+=D.o.map(o=>`<div class="glass"><div class="row"><b class="price">${money(o.total)}</b><span class="pill">${esc(o.status)}</span></div>${steps(o.status)}<div>${its(o)}</div><div class="row" style="margin-top:6px"><span class="mut">${esc(o.method)}${o.driver_name?' · Driver: '+esc(o.driver_name):''}</span>${payPill(o)}</div></div>`).join('')||'<div class="glass mut">No orders yet.</div>';
+ return h}
+function qty(id,d){const p=D.p.find(x=>x.id===id);cart[id]=Math.max(0,Math.min(p.stock,(cart[id]||0)+d));if(!cart[id])delete cart[id];r()}
+function payInfo(){const m=v('pm'),e=$('pi');if(!e)return;const t=D.p.filter(p=>cart[p.id]).reduce((a,p)=>a+p.price*cart[p.id],0);
+ e.innerHTML=m==='Cash on delivery'?'<div class="note">Pay the driver in cash when your order arrives.</div>':`<div class="note">Send <b>${money(t)}</b> via ${esc(m)}.<br>${esc(PAY[m])}</div>${fld('ref','Transaction ID from your payment message')}`}
+async function place(){
+ const m=v('pm'),ref=v('ref');if(!v('ad')||!v('ph'))return err('Add your address and phone number.');
+ if(m!=='Cash on delivery'&&!ref)return err('Enter the transaction ID after you pay.');
+ const items=Object.entries(cart).map(([id,q])=>({id,qty:q}));
+ if(await run(sb.rpc('place_order',{items,p_addr:v('ad'),p_phone:v('ph'),p_method:m,p_ref:ref}))){cart={};tab='orders';r()}}
+
+function deliveryView(){tab=tab||'todo';let h=head([['todo','To deliver'],['done','Delivered']]);
+ const os=D.o.filter(o=>(tab==='done')===(o.status==='Delivered'));
+ return h+(os.map(o=>`<div class="glass"><div class="row"><b>${esc(o.client_name)}</b><span class="pill">${esc(o.status)}</span></div>${steps(o.status)}<div>${its(o)}</div><div class="mut">${esc(o.address)} · ${esc(o.phone)}</div><div class="row" style="margin-top:8px"><span class="mut">${money(o.total)} · ${esc(o.method)}</span>${payPill(o)}</div>
+ ${o.status==='Assigned'?`<button class="b" style="margin-top:10px" onclick="run(sb.rpc('set_status',{oid:'${o.id}',s:'Picked up'}))">Mark picked up</button>`:o.status==='Picked up'?`<button class="b" style="margin-top:10px" onclick="run(sb.rpc('set_status',{oid:'${o.id}',s:'Delivered'}))">Mark delivered</button>`:''}</div>`).join('')||'<div class="glass mut">Nothing here yet.</div>')}
+
+function adminView(){tab=tab||'orders';let h=head([['orders','Orders'],['products','Products'],['staff','Delivery staff']]);
+ if(tab==='orders')h+=D.o.map(o=>`<div class="glass"><div class="row"><b>${esc(o.client_name)} · ${money(o.total)}</b><span class="pill">${esc(o.status)}</span></div>${steps(o.status)}<div>${its(o)}</div><div class="mut">${esc(o.address)} · ${esc(o.phone)}</div>
+ <div class="row" style="margin:8px 0"><span class="mut">${esc(o.method)}${o.pay_ref?' · ID: '+esc(o.pay_ref):''}</span>${payPill(o)}${!o.paid?`<button class="g" onclick="run(sb.rpc('mark_paid',{oid:'${o.id}'}))">Mark paid</button>`:''}</div>
+ ${o.status==='Delivered'?`<div class="mut">Delivered by ${esc(o.driver_name)}</div>`:`<label>Assign driver</label><select onchange="if(this.value)run(sb.rpc('assign_order',{oid:'${o.id}',drv:this.value}))"><option value="">Choose…</option>${D.st.map(s=>`<option value="${s.id}" ${o.driver_id===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`}</div>`).join('')||'<div class="glass mut">No orders yet.</div>';
+ if(tab==='products')h+=`<div class="glass"><h3>Add product</h3>${fld('pn','Name')}${fld('pp','Price (TSh)','number')}${fld('ps','Stock','number')}<button class="b" onclick="addP()">Add product</button><div class="err" id="err"></div></div>`+D.p.map(p=>`<div class="glass"><div class="row"><b>${esc(p.name)}</b><button class="g" onclick="run(sb.from('products').delete().eq('id','${p.id}'))">Delete</button></div><div class="row"><div><label>Price (TSh)</label><input type="number" value="${p.price}" onchange="run(sb.from('products').update({price:+this.value}).eq('id','${p.id}'))"></div><div><label>Stock</label><input type="number" value="${p.stock}" onchange="run(sb.from('products').update({stock:+this.value}).eq('id','${p.id}'))"></div></div></div>`).join('');
+ if(tab==='staff')h+=`<div class="glass"><h3>Invite a driver</h3><p class="mut">Add their email. They then sign up on the Delivery tab with that same email.</p>${fld('ie','Driver email','email')}<button class="b" onclick="inv()">Invite driver</button><div class="err" id="err"></div></div>`+D.st.map(s=>`<div class="glass"><b>${esc(s.name)}</b><div class="mut">${esc(s.email)} · ${esc(s.phone)}</div></div>`).join('')+D.inv.filter(i=>!D.st.some(s=>s.email?.toLowerCase()===i.email.toLowerCase())).map(i=>`<div class="glass row"><span>${esc(i.email)} <span class="pill">Invited</span></span><button class="g" onclick="run(sb.from('invites').delete().eq('email','${esc(i.email)}'))">Cancel</button></div>`).join('');
+ return h}
+function addP(){const n=v('pn'),p=v('pp'),s=v('ps');if(!n||p===''||s==='')return err('Enter a name, price and stock.');run(sb.from('products').insert({name:n,price:+p,stock:+s}))}
+function inv(){const e=v('ie').toLowerCase();if(!e)return err('Enter an email.');run(sb.from('invites').insert({email:e}))}
+
+function r(){$('app').innerHTML=!P?authView():P.role==='admin'?adminView():P.role==='delivery'?deliveryView():clientView()}
+setInterval(async()=>{if(!P||/INPUT|SELECT/.test(document.activeElement?.tagName))return;await load();r()},15000);
+boot(false);
+</script></body></html>
